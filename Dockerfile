@@ -28,4 +28,9 @@ EXPOSE 8080
 
 # Solo se copian los binarios compilados; el código fuente y el SDK no viajan.
 COPY --from=build /app/publish .
+
+# La API corre con el usuario sin privilegios "app" que trae la imagen de .NET 8 (Sonar S6471).
+# Se le da permiso de escritura solo a la carpeta de logs (LogPath = Logs/api-log.txt).
+RUN mkdir -p /app/Logs && chown "$APP_UID" /app/Logs
+USER $APP_UID
 ENTRYPOINT ["dotnet", "Dsw2025Tpi.Api.dll"]

@@ -159,7 +159,8 @@ jobs:
       - name: Ejecutar la colección con Newman
         run: >
           mkdir -p TestResults &&
-          npx --yes newman@6 run e2e/Dsw2025Tpi.postman_collection.json
+          npm install --no-save --ignore-scripts newman@6.2.1 &&
+          ./node_modules/.bin/newman run e2e/Dsw2025Tpi.postman_collection.json
           -e e2e/local.postman_environment.json
           --env-var baseUrl=http://localhost:8080
           --reporters cli,junit
@@ -225,29 +226,34 @@ jobs:
         run: dotnet build Dsw2025Tpi.sln -c Release --no-restore
 
       - name: 5. Construir la imagen Docker
+        # Los secrets se pasan por variables de entorno, no se expanden dentro del script (Sonar S7636).
+        env:
+          DOCKER_REPO: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
         run: |
           docker build \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest \
+            -t "$DOCKER_REPO:$GITHUB_SHA" \
+            -t "$DOCKER_REPO:latest" \
             -f Dockerfile \
             .
 
       - name: 6. Iniciar sesión en Docker Hub
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       - name: 7. Subir la imagen a Docker Hub
         if: github.event_name != 'pull_request'
+        env:
+          DOCKER_REPO: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}
         run: |
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+          docker push "$DOCKER_REPO:$GITHUB_SHA"
+          docker push "$DOCKER_REPO:latest"
 
       - name: 8. Desplegar el contenedor en Azure App Service
         if: github.event_name != 'pull_request'
-        uses: azure/webapps-deploy@v3
+        uses: azure/webapps-deploy@02a81bead70021f5284939794bcec79c271ab383 # v3.0.8
         with:
           app-name: ${{ secrets.APP_SERVICE_NAME }}
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
